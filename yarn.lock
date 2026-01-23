@@ -210,6 +210,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"fastify-plugin@npm:^5.1.0":
+  version: 5.1.0
+  resolution: "fastify-plugin@npm:5.1.0"
+  checksum: 10c0/61b330b8cb03a3581b796d745137499a782934abcf65dbf9a41d07248520cfd220b3ae8b16afeaf81af712e68e1ac24352895132cfeb2b372c66662c0170f365
+  languageName: node
+  linkType: hard
+
 "fastify@npm:^5.7.1":
   version: 5.7.1
   resolution: "fastify@npm:5.7.1"
@@ -455,6 +462,7 @@ __metadata:
   resolution: "root-workspace-0b6124@workspace:."
   dependencies:
     fastify: "npm:^5.7.1"
+    fastify-plugin: "npm:^5.1.0"
     pino-pretty: "npm:^13.1.3"
   languageName: unknown
   linkType: soft

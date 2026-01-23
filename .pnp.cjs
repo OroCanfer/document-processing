@@ -29,6 +29,7 @@ const RAW_RUNTIME_STATE =
         "packageLocation": "./",\
         "packageDependencies": [\
           ["fastify", "npm:5.7.1"],\
+          ["fastify-plugin", "npm:5.1.0"],\
           ["pino-pretty", "npm:13.1.3"],\
           ["root-workspace-0b6124", "workspace:."]\
         ],\
@@ -309,6 +310,15 @@ const RAW_RUNTIME_STATE =
         "linkType": "HARD"\
       }]\
     ]],\
+    ["fastify-plugin", [\
+      ["npm:5.1.0", {\
+        "packageLocation": "../../../.yarn/berry/cache/fastify-plugin-npm-5.1.0-e58c39d25f-10c0.zip/node_modules/fastify-plugin/",\
+        "packageDependencies": [\
+          ["fastify-plugin", "npm:5.1.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
     ["fastq", [\
       ["npm:1.20.1", {\
         "packageLocation": "../../../.yarn/berry/cache/fastq-npm-1.20.1-61577b2c25-10c0.zip/node_modules/fastq/",\
@@ -564,6 +574,7 @@ const RAW_RUNTIME_STATE =
         "packageLocation": "./",\
         "packageDependencies": [\
           ["fastify", "npm:5.7.1"],\
+          ["fastify-plugin", "npm:5.1.0"],\
           ["pino-pretty", "npm:13.1.3"],\
           ["root-workspace-0b6124", "workspace:."]\
         ],\
