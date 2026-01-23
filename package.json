@@ -2,13 +2,15 @@
   "type": "module",
   "packageManager": "yarn@4.12.0",
   "dependencies": {
+    "bullmq": "^5.66.7",
     "fastify": "^5.7.1",
-    "fastify-plugin": "^5.1.0"
+    "fastify-plugin": "^5.1.0",
+    "ioredis": "^5.9.2"
   },
   "scripts": {
-    "dev": "node --inspect --watch src/server.js",
-    "start": "node src/server.js",
-    "test": "node --test --test-reporter=tap",
+    "dev": "node --inspect --watch src/server.js --env-file .env",
+    "start": "node src/server.js --env-file .env",
+    "test": "node --test --test-reporter=tap --env-file .env",
     "test:app": "yarn test tests/unit/app.test.js"
   },
   "devDependencies": {

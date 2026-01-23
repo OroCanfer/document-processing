@@ -1,16 +1,17 @@
+import crypto from 'crypto';
+
 export default async function processRoutes(fastify, options) {
     
     // Start a new analysis process
     fastify.post('/start', async () => {
 
-        const job = await fastify.bullMQ.addJob('process', {
-            name: 'process',
-            data: {
-                name: 'process',
-            },
-        });
+        const processId = crypto.randomUUID();
 
-        return { job };
+        const fileName = 'text_1.txt';
+
+        const job = await fastify.bullMQ.addJob(fileName, processId);
+
+        return { processId, job };
     });
 
 
