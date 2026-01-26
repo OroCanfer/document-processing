@@ -10,6 +10,8 @@ class Action {
         const fileName = job.data.fileName;
         const fileContent = readFileContent(fileName);
         const processResult = processFileContent(fileContent);
+        processResult.name = fileName;
+        await this.processState.saveFileProcessed(job.data.processId, processResult);
         return processResult;
     }
 

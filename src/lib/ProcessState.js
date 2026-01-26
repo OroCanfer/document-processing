@@ -12,7 +12,6 @@ class ProcessState {
             // Set initial process state
             .hset(`process:${processId}`, {
                 status: 'pending',
-                state: 'pending',
                 totalFiles: totalFiles,
                 processedFiles: 0,
                 startTime: new Date().toISOString(),
@@ -24,30 +23,40 @@ class ProcessState {
 
     async saveFileProcessed(processId, file) {
         const lockKey = `process:${processId}:file:processed:${file.name}`;
-        const first = await this.redis.set(lockKey, '1', 'NX');
+        const first = await this.redis.set(lockKey, '1', 'NX', 'EX', 3600); // 1 hour TTL
         
         if (!first) return;
 
         // Update process state
         await this.redis.multi()
-            .incr(`process:${processId}:processedFiles`)
-            .incrBy(`process:${processId}:totalWords`, 0)
-            .incrBy(`process:${processId}:totalLines`, 0)
-            .sadd(`process:${processId}:mostFrequentWords`, file.mostFrequentWords)
+            .hincrby(`process:${processId}`, 'processedFiles', 1)
+            .hincrby(`process:${processId}`, 'totalWords', file.wordsCount)
+            .hincrby(`process:${processId}`, 'totalLines', file.linesCount)
+            .sadd(`process:${processId}:mostFrequentWords`, ...file.mostFrequentWords)
             .sadd(`process:${processId}:filesProcessed`, file.name)
             .exec();
     }
     
     async getAll() {
+        // Get all process ids
         const processIds = await this.redis.smembers('processes:index');
 
+        // Get all processes data
         const processes = await Promise.all(
             processIds.map(async processId => {
-                const process = await this.redis.hgetall(`process:${processId}`);
-                return {
+                const [process, filesProcessed, mostFrequentWords] = await Promise.all([
+                    this.redis.hgetall(`process:${processId}`),
+                    this.redis.smembers(`process:${processId}:filesProcessed`),
+                    this.redis.smembers(`process:${processId}:mostFrequentWords`)
+                ]);
+
+                const processData = {
                     processId,
                     ...process,
+                    filesProcessed,
+                    mostFrequentWords
                 };
+                return processData;
             })
         );
 

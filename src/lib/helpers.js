@@ -11,7 +11,7 @@ export function readFileContent(fileName) {
 
 export function processFileContent(fileContent) {
 
-    // TODO: Count words in the file content
+    // Count words in the file content
     const words = fileContent
         .trim().split(/\s+/).filter(word => word.length > 0);
 
@@ -24,13 +24,20 @@ export function processFileContent(fileContent) {
      */
     // const filteredLines = lines.filter(line => line.length > 0);
 
-    // TODO: Count characters in the file content
+    // Count characters in the file content
     const characters = fileContent.length;
+
+    // Get the 10most frequent words
+    const mostFrequentWords = Object.entries(words.reduce((acc, word) => {
+        acc[word] = (acc[word] || 0) + 1;
+        return acc;
+    }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([word, count]) => word);
 
     return {
         wordsCount: words.length,
         linesCount: lines.length,
-        charactersCount: characters
+        charactersCount: characters,
+        mostFrequentWords
     };
 }
 

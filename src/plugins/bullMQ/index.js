@@ -75,7 +75,7 @@ export default fastifyPlugin(async (fastify, options) => {
             children: fileNames.map(fileName => ({
                 name: 'process-file',
                 queueName: 'files',
-                data: { fileName }
+                data: { fileName, processId }
             }))
         });
 
