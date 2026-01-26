@@ -1,10 +1,9 @@
 import { readFileContent, processFileContent, synthesizeAnalysis } from '../../lib/helpers.js';
-import ProcessState from '../../lib/ProcessState.js';
 
 class Action {
-    constructor(redis) {
+    constructor(redis, processState) {
         this.redis = redis;
-        this.processState = new ProcessState(redis);
+        this.processState = processState;
     }
 
     async processFile(job) {

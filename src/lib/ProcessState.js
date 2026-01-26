@@ -1,20 +1,25 @@
 class ProcessState {
     constructor(redis) {
         this.redis = redis;
+        this.redis.set('processes:index', new Set());
     }
 
     async init(processId, totalFiles) {
-        await this.redis.mset({
-            [`process:${processId}:state`]: 'pending',
-            [`process:${processId}:totalFiles`]: totalFiles,
-            [`process:${processId}:processedFiles`]: 0,
-            [`process:${processId}:startTime`]: new Date().toISOString(),
-            [`process:${processId}:estimatedCompletionTime`]: null,
-            [`process:${processId}:totalWords`]: 0,
-            [`process:${processId}:totalLines`]: 0,
-            [`process:${processId}:mostFrequentWords`]: new Set(),
-            [`process:${processId}:filesProcessed`]: new Set(),
-        });
+        await this.redis.multi()
+            // Add process to index
+            .sadd('processes:index', processId)
+
+            // Set initial process state
+            .hset(`process:${processId}`, {
+                status: 'pending',
+                state: 'pending',
+                totalFiles: totalFiles,
+                processedFiles: 0,
+                startTime: new Date().toISOString(),
+                estimatedCompletionTime: '',
+                totalWords: 0,
+                totalLines: 0
+        }).exec();
     }
 
     async saveFileProcessed(processId, file) {
@@ -23,16 +28,31 @@ class ProcessState {
         
         if (!first) return;
 
-        const tx = this.redis.multi();
-        tx.incr(`process:${processId}:processedFiles`);
-        tx.incrBy(`process:${processId}:totalWords`, 0);
-        tx.incrBy(`process:${processId}:totalLines`, 0);
-        tx.sadd(`process:${processId}:mostFrequentWords`, file.mostFrequentWords);
-        tx.sadd(`process:${processId}:filesProcessed`, file.name);
-        await tx.exec();
+        // Update process state
+        await this.redis.multi()
+            .incr(`process:${processId}:processedFiles`)
+            .incrBy(`process:${processId}:totalWords`, 0)
+            .incrBy(`process:${processId}:totalLines`, 0)
+            .sadd(`process:${processId}:mostFrequentWords`, file.mostFrequentWords)
+            .sadd(`process:${processId}:filesProcessed`, file.name)
+            .exec();
     }
     
-    
+    async getAll() {
+        const processIds = await this.redis.smembers('processes:index');
+
+        const processes = await Promise.all(
+            processIds.map(async processId => {
+                const process = await this.redis.hgetall(`process:${processId}`);
+                return {
+                    processId,
+                    ...process,
+                };
+            })
+        );
+
+        return processes;
+    }
 }
 
 export default ProcessState;

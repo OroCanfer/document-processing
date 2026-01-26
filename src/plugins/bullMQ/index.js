@@ -4,6 +4,7 @@ import { Queue, FlowProducer, Worker } from 'bullmq';
 import { onProcessCompleted, onProcessFailed, onProcessError,
     onFileCompleted, onFileFailed, onFileError } from './events.js';
 import Action from './Action.js';
+import ProcessState from '../../lib/ProcessState.js';
 
 export default fastifyPlugin(async (fastify, options) => {
 
@@ -22,7 +23,8 @@ export default fastifyPlugin(async (fastify, options) => {
 
     const flowProducer = new FlowProducer({ connection });
 
-    const action = new Action(connection);
+    const processState = new ProcessState(connection);
+    const action = new Action(connection, processState);
 
     // Create a worker for the processes queue
     const processesWorker = new Worker('processes', async job => {
@@ -90,6 +92,7 @@ export default fastifyPlugin(async (fastify, options) => {
 
     // Decorate the fastify instance with the bullMQ decorator
     fastify.decorate('bullMQ', bullMQDecorator);
+    fastify.decorate('processState', processState);
 }, {
     name: 'bullMQ',
     fastify: '>=5.7.1'

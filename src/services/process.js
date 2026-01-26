@@ -8,3 +8,8 @@ export async function addProcessFlow () {
     await this.bullMQ.addProcessFlow(fileNames, processId);
     return { processId };
 }
+
+export async function getAllProcessesState () {
+    const processesState = await this.processState.getAll();
+    return processesState;
+}
