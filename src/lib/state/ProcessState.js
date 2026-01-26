@@ -1,4 +1,10 @@
-import { PENDING_STATUS, COMPLETED_STATUS, FAILED_STATUS, STOPPED_STATUS, PAUSED_STATUS, RUNNING_STATUS } from './constants.js';
+import {
+    PENDING_STATUS,
+    RUNNING_STATUS,
+    PAUSED_STATUS,
+    COMPLETED_STATUS,
+    FAILED_STATUS,
+    STOPPED_STATUS } from './constants.js';
 import { getScriptContent, processToResponse } from '../helpers.js';
 
 class ProcessState {
@@ -39,6 +45,9 @@ class ProcessState {
         if (!first) return;
 
         // Update process state
+        /**
+         * Only save revelant data to the process state and not the file content
+         */
         await this.redis.multi()
             .hincrby(`process:${processId}`, 'processedFiles', 1)
             .hincrby(`process:${processId}`, 'totalWords', file.wordsCount)

@@ -1,5 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { TextSummarizer } from 'fast-ai-text-summary';
+
+const summarizer = new TextSummarizer();
 
 export function readFileNames() {
     return fs.readdirSync(path.join(process.cwd(), 'files'));
@@ -33,11 +36,14 @@ export function processFileContent(fileContent) {
         return acc;
     }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([word, count]) => word);
 
+    const summary = summarizer.summarize(fileContent, 3);
+
     return {
         wordsCount: words.length,
         linesCount: lines.length,
         charactersCount: characters,
-        mostFrequentWords
+        mostFrequentWords,
+        summary
     };
 }
 
