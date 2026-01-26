@@ -3,7 +3,7 @@ import IORedis from 'ioredis';
 import { Queue, FlowProducer, Worker } from 'bullmq';
 import { onProcessCompleted, onProcessFailed, onProcessError,
     onFileCompleted, onFileFailed, onFileError } from './events.js';
-import { processAnalysis, processFile } from './actions.js';
+import Action from './Action.js';
 
 export default fastifyPlugin(async (fastify, options) => {
 
@@ -22,11 +22,13 @@ export default fastifyPlugin(async (fastify, options) => {
 
     const flowProducer = new FlowProducer({ connection });
 
+    const action = new Action(connection);
+
     // Create a worker for the processes queue
     const processesWorker = new Worker('processes', async job => {
         // TODO: Synthesize the result of the file processing children jobs
         fastify.log.info(`Finishing analysis process ${job.id}`);
-        return await processAnalysis(job);
+        return await action.processAnalysis(job);
     }, {
         connection
     });
@@ -39,7 +41,7 @@ export default fastifyPlugin(async (fastify, options) => {
     // Create a worker for the files queue
     const filesWorker = new Worker('files', async job => {
         fastify.log.info(`Processing file ${job.data.fileName}`);
-        return await processFile(job);
+        return await action.processFile(job);
     }, {
         connection
     });
@@ -62,6 +64,7 @@ export default fastifyPlugin(async (fastify, options) => {
             throw new Error('fileNames is required and must be an array');
         }
 
+        // Create the BullMQ flow
         const flow = flowProducer.add({
             name: 'process-files',
             jobId: processId,
@@ -73,6 +76,9 @@ export default fastifyPlugin(async (fastify, options) => {
                 data: { fileName }
             }))
         });
+
+        // Initialize the process state
+        await action.processState.init(processId, fileNames.length);
 
         return flow;
     }
