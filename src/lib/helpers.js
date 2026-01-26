@@ -41,14 +41,6 @@ export function processFileContent(fileContent) {
     };
 }
 
-export function synthesizeAnalysis(childrenValues) {
-    return {
-        wordsCount: Object.values(childrenValues).reduce((acc, curr) => acc + curr.wordsCount, 0),
-        linesCount: Object.values(childrenValues).reduce((acc, curr) => acc + curr.linesCount, 0),
-        charactersCount: Object.values(childrenValues).reduce((acc, curr) => acc + curr.charactersCount, 0)
-    };
-}
-
 export function getScriptContent(scriptName) {
     return fs.readFileSync(path.join(process.cwd(), 'scripts', scriptName), 'utf8');
 }

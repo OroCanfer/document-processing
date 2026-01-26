@@ -1,4 +1,4 @@
-import { readFileContent, processFileContent, synthesizeAnalysis } from '../../lib/helpers.js';
+import { readFileContent, processFileContent } from '../../lib/helpers.js';
 
 class Action {
     constructor(redis, processState) {
