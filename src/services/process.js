@@ -14,6 +14,11 @@ export async function stopProcess (processId) {
     return { message: `Process ${processId} stopped by API stop request` };
 }
 
+export async function getProcessStatus (processId) {
+    const processStatus = await this.processState.get(processId);
+    return { status: processStatus.status };
+}
+
 export async function getAllProcessesState () {
     const processesState = await this.processState.getAll();
     return processesState;
