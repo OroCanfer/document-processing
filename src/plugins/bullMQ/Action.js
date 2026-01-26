@@ -27,6 +27,11 @@ class Action {
 
         // Update process status to completed
         await this.processState.complete(job.data.processId);
+
+        // Get the process state
+        const processState = await this.processState.get(job.data.processId);
+
+        return processState;
     }
 }
 

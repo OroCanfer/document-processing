@@ -52,3 +52,23 @@ export function synthesizeAnalysis(childrenValues) {
 export function getScriptContent(scriptName) {
     return fs.readFileSync(path.join(process.cwd(), 'scripts', scriptName), 'utf8');
 }
+
+export function processToResponse(processId, process, filesProcessed, mostFrequentWords) {
+    return {
+        process_id: processId,
+        status: process.status,
+        progress: {
+            total_files: process.totalFiles,
+            processed_files: process.processedFiles,
+            percentage: Math.round((process.processedFiles / process.totalFiles) * 100)
+        },
+        started_at: process.startTime ? new Date(process.startTime).toISOString() : '',
+        estimated_completion: process.estimatedCompletionTime ? new Date(process.estimatedCompletionTime).toISOString() : '',
+        results: {
+            total_words: process.totalWords,
+            total_lines: process.totalLines,
+            most_frequent_words: mostFrequentWords,
+            files_processed: filesProcessed
+        }
+    };
+}

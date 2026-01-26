@@ -1,5 +1,5 @@
 import { PENDING_STATUS, COMPLETED_STATUS, FAILED_STATUS } from './constants.js';
-import { getScriptContent } from '../helpers.js';
+import { getScriptContent, processToResponse } from '../helpers.js';
 
 class ProcessState {
     constructor(redis) {
@@ -57,27 +57,21 @@ class ProcessState {
                     this.redis.smembers(`process:${processId}:mostFrequentWords`)
                 ]);
 
-                return {
-                    process_id: processId,
-                    status: process.status,
-                    progress: {
-                        total_files: process.totalFiles,
-                        processed_files: process.processedFiles,
-                        percentage: Math.round((process.processedFiles / process.totalFiles) * 100)
-                    },
-                    started_at: process.startTime ? new Date(process.startTime).toISOString() : '',
-                    estimated_completion: process.estimatedCompletionTime ? new Date(process.estimatedCompletionTime).toISOString() : '',
-                    results: {
-                        total_words: process.totalWords,
-                        total_lines: process.totalLines,
-                        most_frequent_words: mostFrequentWords,
-                        files_processed: filesProcessed
-                    }
-                };
+                return processToResponse(processId, process, filesProcessed, mostFrequentWords);
             })
         );
 
         return processes;
+    }
+
+    async get(processId) {
+        const [process, filesProcessed, mostFrequentWords] = await Promise.all([
+            this.redis.hgetall(`process:${processId}`),
+            this.redis.smembers(`process:${processId}:filesProcessed`),
+            this.redis.smembers(`process:${processId}:mostFrequentWords`)
+        ]);
+
+        return processToResponse(processId, process, filesProcessed, mostFrequentWords);
     }
 
     async start(processId) {
