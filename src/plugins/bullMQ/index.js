@@ -28,8 +28,14 @@ export default fastifyPlugin(async (fastify, options) => {
 
     // Create a worker for the processes queue
     const processesWorker = new Worker('processes', async job => {
-        // TODO: Synthesize the result of the file processing children jobs
-        fastify.log.info(`Finishing analysis process ${job.id}`);
+        // Check if the process is paused
+        if (await processState.isPaused(job.data.processId)) {
+            fastify.log.info(`Process ${job.data.processId} is paused, skipping analysis`);
+            return;
+        }
+
+        // Get the result of the process flow
+        fastify.log.info(`Finishing analysis process ${job.data.processId}`);
         return await action.finishAnalysis(job);
     }, {
         connection
@@ -42,6 +48,12 @@ export default fastifyPlugin(async (fastify, options) => {
 
     // Create a worker for the files queue
     const filesWorker = new Worker('files', async job => {
+        // Check if the process is paused
+        if (await processState.isPaused(job.data.processId)) {
+            fastify.log.info(`Process ${job.data.processId} is paused, skipping file processing`);
+            return;
+        }
+
         fastify.log.info(`Processing file ${job.data.fileName}`);
         return await action.processFile(job);
     }, {

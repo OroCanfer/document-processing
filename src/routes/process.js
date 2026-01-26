@@ -1,4 +1,6 @@
 import { startProcessController,
+    pauseProcessController,
+    resumeProcessController,
     stopProcessController,
     getProcessStatusController,
     getAllProcessesStateController,
@@ -8,6 +10,12 @@ export default async function processRoutes(fastify, options) {
     
     // Start a new analysis process
     fastify.post('/start', startProcessController);
+
+    // Pause a process
+    fastify.post('/pause/:processId', pauseProcessController);
+
+    // Resume a process
+    fastify.post('/resume/:processId', resumeProcessController);
 
     // Stop a specific process
     fastify.post('/stop/:processId', stopProcessController);

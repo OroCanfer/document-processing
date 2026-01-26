@@ -1,4 +1,4 @@
-import { PENDING_STATUS, COMPLETED_STATUS, FAILED_STATUS, STOPPED_STATUS } from './constants.js';
+import { PENDING_STATUS, COMPLETED_STATUS, FAILED_STATUS, STOPPED_STATUS, PAUSED_STATUS, RUNNING_STATUS } from './constants.js';
 import { getScriptContent, processToResponse } from '../helpers.js';
 
 class ProcessState {
@@ -75,15 +75,38 @@ class ProcessState {
     }
 
     async start(processId) {
+        await this.redis.del(`process:${processId}:paused`);
         await this.redis.setProcessRunningOnce(`process:${processId}`, new Date().toISOString());
     }
 
+    async isPaused(processId) {
+        return await this.redis.exists(`process:${processId}:paused`);
+    }
+
+    async pause(processId) {
+        await this.redis.multi()
+            .set(`process:${processId}:paused`, '1')
+            .hset(`process:${processId}`, 'status', PAUSED_STATUS)
+            .exec();
+    }
+
+    async resume(processId) {
+        await this.redis.multi()
+            .del(`process:${processId}:paused`)
+            .hset(`process:${processId}`, 'status', RUNNING_STATUS)
+            .exec();
+    }
+
     async stop(processId) {
-        await this.redis.hset(`process:${processId}`, 'status', STOPPED_STATUS);
+        await this.redis.multi()
+            .del(`process:${processId}:paused`)
+            .hset(`process:${processId}`, 'status', STOPPED_STATUS)
+            .exec();
     }
 
     async complete(processId) {
         await this.redis.multi()
+            .del(`process:${processId}:paused`)
             .hset(`process:${processId}`, 'status', COMPLETED_STATUS)
             .hset(`process:${processId}`, 'endTime', new Date().toISOString())
             .exec();
@@ -91,6 +114,7 @@ class ProcessState {
 
     async fail(processId) {
         await this.redis.multi()
+            .del(`process:${processId}:paused`)
             .hset(`process:${processId}`, 'status', FAILED_STATUS)
             .hset(`process:${processId}`, 'endTime', new Date().toISOString())
             .exec();

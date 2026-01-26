@@ -1,7 +1,21 @@
-import { addProcessFlow, stopProcess, getProcessStatus, getAllProcessesState, getProcessState } from '../services/process.js';
+import { addProcessFlow,
+    pauseProcess,
+    resumeProcess,
+    stopProcess,
+    getProcessStatus,
+    getAllProcessesState,
+    getProcessState } from '../services/process.js';
 
 export async function startProcessController (request, reply) {
     return await addProcessFlow.call(this);
+}
+
+export async function pauseProcessController (request, reply) {
+    return await pauseProcess.call(this, request.params.processId);
+}
+
+export async function resumeProcessController (request, reply) {
+    return await resumeProcess.call(this, request.params.processId);
 }
 
 export async function stopProcessController (request, reply) {
