@@ -8,6 +8,10 @@ class ProcessState {
             numberOfKeys: 1,
             lua: getScriptContent('setRunningOnce.lua')
         });
+        this.redis.defineCommand('assertProcessMutable', {
+            numberOfKeys: 1,
+            lua: getScriptContent('assertProcessMutable.lua')
+        });
     }
 
     async init(processId, totalFiles) {
@@ -84,6 +88,12 @@ class ProcessState {
     }
 
     async pause(processId) {
+        const [result, status] = await this.redis.assertProcessMutable(`process:${processId}`, 'pause');
+
+        if (result === 'error') {
+            throw new Error(`Process ${processId} is not mutable to pause, status: ${status}`);
+        }
+
         await this.redis.multi()
             .set(`process:${processId}:paused`, '1')
             .hset(`process:${processId}`, 'status', PAUSED_STATUS)
@@ -91,6 +101,12 @@ class ProcessState {
     }
 
     async resume(processId) {
+        const [result, status] = await this.redis.assertProcessMutable(`process:${processId}`, 'resume');
+
+        if (result === 'error') {
+            throw new Error(`Process ${processId} is not mutable to resume, status: ${status}`);
+        }
+
         await this.redis.multi()
             .del(`process:${processId}:paused`)
             .hset(`process:${processId}`, 'status', RUNNING_STATUS)
@@ -98,6 +114,12 @@ class ProcessState {
     }
 
     async stop(processId) {
+        const [result, status] = await this.redis.assertProcessMutable(`process:${processId}`, 'stop');
+
+        if (result === 'error') {
+            throw new Error(`Process ${processId} is not mutable to stop, status: ${status}`);
+        }
+
         await this.redis.multi()
             .del(`process:${processId}:paused`)
             .hset(`process:${processId}`, 'status', STOPPED_STATUS)
