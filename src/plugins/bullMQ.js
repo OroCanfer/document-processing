@@ -1,6 +1,9 @@
 import fastifyPlugin from 'fastify-plugin';
 import IORedis from 'ioredis';
-import { Queue, Worker } from 'bullmq';
+import { Queue, FlowProducer, Worker } from 'bullmq';
+import { onProcessCompleted, onProcessFailed, onProcessError,
+    onFileCompleted, onFileFailed, onFileError } from './events.js';
+import { processAnalysis, processFile } from './actions.js';
 
 export default fastifyPlugin(async (fastify, options) => {
 
@@ -11,28 +14,40 @@ export default fastifyPlugin(async (fastify, options) => {
         maxRetriesPerRequest: null
     });
 
-    // Create a queue for the processor
-    const queue = new Queue('processor', { connection });
+    // Create a queue for the processes
+    new Queue('processes', { connection });
 
-    // Create a worker for the processor queue
-    const worker = new Worker('processor', async job => {
-        fastify.log.info(`Processing file ${job.data.fileName}`);
-        return { success: true };
+    // Create a queue for the files processing
+    new Queue('files', { connection });
+
+    const flowProducer = new FlowProducer({ connection });
+
+    // Create a worker for the processes queue
+    const processesWorker = new Worker('processes', async job => {
+        // TODO: Synthesize the result of the file processing children jobs
+        fastify.log.info(`Finishing analysis process ${job.id}`);
+        return await processAnalysis(job);
     }, {
         connection
     });
 
-    worker.on('completed', (job, jobResult) => {
-        fastify.log.info(`Job ${job.id} completed with result ${JSON.stringify(jobResult, null, 2)}`);
+    // Handle events for the processes worker
+    processesWorker.on('completed', onProcessCompleted.bind(fastify));
+    processesWorker.on('failed', onProcessFailed.bind(fastify));
+    processesWorker.on('error', onProcessError.bind(fastify));
+
+    // Create a worker for the files queue
+    const filesWorker = new Worker('files', async job => {
+        fastify.log.info(`Processing file ${job.data.fileName}`);
+        return await processFile(job);
+    }, {
+        connection
     });
 
-    worker.on('failed', (job, error, previousAttempt) => {
-        fastify.log.error(`Job ${job.id} failed with error "${error}" and previous attempt ${JSON.stringify(previousAttempt, null, 2)}`);
-    });
-
-    worker.on('error', error => {
-        fastify.log.error(`Worker error: ${error}`);
-    });
+    // Handle events for the files worker
+    filesWorker.on('completed', onFileCompleted.bind(fastify));
+    filesWorker.on('failed', onFileFailed.bind(fastify));
+    filesWorker.on('error', onFileError.bind(fastify));
 
     /**
      * 
@@ -41,21 +56,30 @@ export default fastifyPlugin(async (fastify, options) => {
      * @returns {Promise<Job>} - The job object
      * Adds a job to the queue with the given fileName, and the job ID is the process ID concatenated with the fileName
      */
-    const addJob = async (fileName, processId) => {
+    const addProcessFlow = async (fileNames, processId) => {
 
-        if (!fileName) {
-            throw new Error('fileName is required');
+        if (!fileNames || fileNames.length === 0) {
+            throw new Error('fileNames is required and must be an array');
         }
 
-        const job = await queue.add('process-file', { fileName }, {
-            jobId: `${processId}-${fileName}`
+        const flow = flowProducer.add({
+            name: 'process-files',
+            jobId: processId,
+            queueName: 'processes',
+            data: { processId },
+            children: fileNames.map(fileName => ({
+                name: 'process-file',
+                queueName: 'files',
+                data: { fileName }
+            }))
         });
-        return job;
+
+        return flow;
     }
 
     // Create a decorator for the bullMQ plugin
     const bullMQDecorator = {
-        addJob
+        addProcessFlow
     };
 
     // Decorate the fastify instance with the bullMQ decorator
