@@ -1,8 +1,8 @@
 import fastifyPlugin from 'fastify-plugin';
 import IORedis from 'ioredis';
 import { Queue, FlowProducer, Worker } from 'bullmq';
-import { onProcessCompleted, onProcessFailed, onProcessError,
-    onFileCompleted, onFileFailed, onFileError } from './events.js';
+import { onProcessFailed, onProcessError,
+    onFileFailed, onFileError } from './events.js';
 import Action from './Action.js';
 import ProcessState from '../../lib/state/ProcessState.js';
 
@@ -36,7 +36,6 @@ export default fastifyPlugin(async (fastify, options) => {
     });
 
     // Handle events for the processes worker
-    processesWorker.on('completed', onProcessCompleted.bind(fastify));
     processesWorker.on('failed', onProcessFailed.bind(fastify));
     processesWorker.on('error', onProcessError.bind(fastify));
 
@@ -49,7 +48,6 @@ export default fastifyPlugin(async (fastify, options) => {
     });
 
     // Handle events for the files worker
-    filesWorker.on('completed', onFileCompleted.bind(fastify));
     filesWorker.on('failed', onFileFailed.bind(fastify));
     filesWorker.on('error', onFileError.bind(fastify));
 
@@ -75,7 +73,10 @@ export default fastifyPlugin(async (fastify, options) => {
             children: fileNames.map(fileName => ({
                 name: 'process-file',
                 queueName: 'files',
-                data: { fileName, processId }
+                data: { fileName, processId },
+                opts: {
+                    failParentOnFailure: true
+                }
             }))
         });
 

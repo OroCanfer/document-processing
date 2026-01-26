@@ -1,4 +1,4 @@
-import { PENDING_STATUS, COMPLETED_STATUS } from './constants.js';
+import { PENDING_STATUS, COMPLETED_STATUS, FAILED_STATUS } from './constants.js';
 import { getScriptContent } from '../helpers.js';
 
 class ProcessState {
@@ -65,8 +65,8 @@ class ProcessState {
                         processed_files: process.processedFiles,
                         percentage: Math.round((process.processedFiles / process.totalFiles) * 100)
                     },
-                    started_at: new Date(process.startTime).toISOString(),
-                    estimated_completion: process.estimatedCompletionTime,
+                    started_at: process.startTime ? new Date(process.startTime).toISOString() : '',
+                    estimated_completion: process.estimatedCompletionTime ? new Date(process.estimatedCompletionTime).toISOString() : '',
                     results: {
                         total_words: process.totalWords,
                         total_lines: process.totalLines,
@@ -87,6 +87,13 @@ class ProcessState {
     async complete(processId) {
         await this.redis.multi()
             .hset(`process:${processId}`, 'status', COMPLETED_STATUS)
+            .hset(`process:${processId}`, 'endTime', new Date().toISOString())
+            .exec();
+    }
+
+    async fail(processId) {
+        await this.redis.multi()
+            .hset(`process:${processId}`, 'status', FAILED_STATUS)
             .hset(`process:${processId}`, 'endTime', new Date().toISOString())
             .exec();
     }
