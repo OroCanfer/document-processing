@@ -1,4 +1,4 @@
-import { PENDING_STATUS, COMPLETED_STATUS, FAILED_STATUS } from './constants.js';
+import { PENDING_STATUS, COMPLETED_STATUS, FAILED_STATUS, STOPPED_STATUS } from './constants.js';
 import { getScriptContent, processToResponse } from '../helpers.js';
 
 class ProcessState {
@@ -76,6 +76,10 @@ class ProcessState {
 
     async start(processId) {
         await this.redis.setProcessRunningOnce(`process:${processId}`, new Date().toISOString());
+    }
+
+    async stop(processId) {
+        await this.redis.hset(`process:${processId}`, 'status', STOPPED_STATUS);
     }
 
     async complete(processId) {

@@ -5,8 +5,13 @@ import { readFileNames } from '../lib/helpers.js';
 export async function addProcessFlow () {
     const processId = crypto.randomBytes(16).toString('hex');
     const fileNames = readFileNames();
-    await this.bullMQ.addProcessFlow(fileNames, processId);
-    return { processId };
+    const flow = await this.bullMQ.addProcessFlow(fileNames, processId);
+    return { processId, flow };
+}
+
+export async function stopProcess (processId) {
+    await this.bullMQ.stopProcessFlow(processId);
+    return { message: `Process ${processId} stopped by API stop request` };
 }
 
 export async function getAllProcessesState () {

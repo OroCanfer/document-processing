@@ -16,7 +16,7 @@ export default fastifyPlugin(async (fastify, options) => {
     });
 
     // Create a queue for the processes
-    new Queue('processes', { connection });
+    const processesQueue = new Queue('processes', { connection });
 
     // Create a queue for the files processing
     new Queue('files', { connection });
@@ -88,9 +88,15 @@ export default fastifyPlugin(async (fastify, options) => {
         return flow;
     }
 
+    const stopProcessFlow = async (processId) => {
+        await processesQueue.remove(processId);
+        await action.processState.stop(processId);
+    }
+
     // Create a decorator for the bullMQ plugin
     const bullMQDecorator = {
-        addProcessFlow
+        addProcessFlow,
+        stopProcessFlow
     };
 
     // Decorate the fastify instance with the bullMQ decorator
