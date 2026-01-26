@@ -13,3 +13,8 @@ export async function getAllProcessesState () {
     const processesState = await this.processState.getAll();
     return processesState;
 }
+
+export async function getProcessState (processId) {
+    const processState = await this.processState.get(processId);
+    return processState;
+}

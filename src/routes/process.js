@@ -1,10 +1,13 @@
-import { startProcess, getAllProcessesStateController } from '../controllers/process.js';
+import { startProcessController, getAllProcessesStateController, getProcessStateController } from '../controllers/process.js';
 
 export default async function processRoutes(fastify, options) {
     
     // Start a new analysis process
-    fastify.post('/start', startProcess);
+    fastify.post('/start', startProcessController);
 
     // Get the state of all the analysis processes
     fastify.get('/list', getAllProcessesStateController);
+
+    // Get the state of a specific analysis process
+    fastify.get('/results/:processId', getProcessStateController);
 }
