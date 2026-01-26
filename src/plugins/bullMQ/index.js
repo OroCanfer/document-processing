@@ -4,7 +4,7 @@ import { Queue, FlowProducer, Worker } from 'bullmq';
 import { onProcessCompleted, onProcessFailed, onProcessError,
     onFileCompleted, onFileFailed, onFileError } from './events.js';
 import Action from './Action.js';
-import ProcessState from '../../lib/ProcessState.js';
+import ProcessState from '../../lib/state/ProcessState.js';
 
 export default fastifyPlugin(async (fastify, options) => {
 
@@ -30,7 +30,7 @@ export default fastifyPlugin(async (fastify, options) => {
     const processesWorker = new Worker('processes', async job => {
         // TODO: Synthesize the result of the file processing children jobs
         fastify.log.info(`Finishing analysis process ${job.id}`);
-        return await action.processAnalysis(job);
+        await action.finishAnalysis(job);
     }, {
         connection
     });

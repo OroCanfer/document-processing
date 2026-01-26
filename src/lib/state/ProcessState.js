@@ -1,7 +1,13 @@
+import { PENDING_STATUS, COMPLETED_STATUS } from './constants.js';
+import { getScriptContent } from '../helpers.js';
+
 class ProcessState {
     constructor(redis) {
         this.redis = redis;
-        this.redis.set('processes:index', new Set());
+        this.redis.defineCommand('setProcessRunningOnce', {
+            numberOfKeys: 1,
+            lua: getScriptContent('setRunningOnce.lua')
+        });
     }
 
     async init(processId, totalFiles) {
@@ -11,17 +17,18 @@ class ProcessState {
 
             // Set initial process state
             .hset(`process:${processId}`, {
-                status: 'pending',
+                status: PENDING_STATUS,
                 totalFiles: totalFiles,
                 processedFiles: 0,
-                startTime: new Date().toISOString(),
+                startTime: '',
                 estimatedCompletionTime: '',
+                endTime: '',
                 totalWords: 0,
                 totalLines: 0
         }).exec();
     }
 
-    async saveFileProcessed(processId, file) {
+    async saveProcessedFile(processId, file) {
         const lockKey = `process:${processId}:file:processed:${file.name}`;
         const first = await this.redis.set(lockKey, '1', 'NX', 'EX', 3600); // 1 hour TTL
         
@@ -50,17 +57,38 @@ class ProcessState {
                     this.redis.smembers(`process:${processId}:mostFrequentWords`)
                 ]);
 
-                const processData = {
-                    processId,
-                    ...process,
-                    filesProcessed,
-                    mostFrequentWords
+                return {
+                    process_id: processId,
+                    status: process.status,
+                    progress: {
+                        total_files: process.totalFiles,
+                        processed_files: process.processedFiles,
+                        percentage: Math.round((process.processedFiles / process.totalFiles) * 100)
+                    },
+                    started_at: new Date(process.startTime).toISOString(),
+                    estimated_completion: process.estimatedCompletionTime,
+                    results: {
+                        total_words: process.totalWords,
+                        total_lines: process.totalLines,
+                        most_frequent_words: mostFrequentWords,
+                        files_processed: filesProcessed
+                    }
                 };
-                return processData;
             })
         );
 
         return processes;
+    }
+
+    async start(processId) {
+        await this.redis.setProcessRunningOnce(`process:${processId}`, new Date().toISOString());
+    }
+
+    async complete(processId) {
+        await this.redis.multi()
+            .hset(`process:${processId}`, 'status', COMPLETED_STATUS)
+            .hset(`process:${processId}`, 'endTime', new Date().toISOString())
+            .exec();
     }
 }
 

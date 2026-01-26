@@ -7,17 +7,26 @@ class Action {
     }
 
     async processFile(job) {
+
+        // Update process status to running
+        await this.processState.start(job.data.processId);
+
+        // Process file
         const fileName = job.data.fileName;
         const fileContent = readFileContent(fileName);
         const processResult = processFileContent(fileContent);
         processResult.name = fileName;
-        await this.processState.saveFileProcessed(job.data.processId, processResult);
+
+        // Save file processed
+        await this.processState.saveProcessedFile(job.data.processId, processResult);
+
         return processResult;
     }
 
-    async processAnalysis(job) {
-        const childrenValues = await job.getChildrenValues();
-        return synthesizeAnalysis(childrenValues);
+    async finishAnalysis(job) {
+
+        // Update process status to completed
+        await this.processState.complete(job.data.processId);
     }
 }
 

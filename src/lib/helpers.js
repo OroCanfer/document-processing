@@ -48,3 +48,7 @@ export function synthesizeAnalysis(childrenValues) {
         charactersCount: Object.values(childrenValues).reduce((acc, curr) => acc + curr.charactersCount, 0)
     };
 }
+
+export function getScriptContent(scriptName) {
+    return fs.readFileSync(path.join(process.cwd(), 'scripts', scriptName), 'utf8');
+}
