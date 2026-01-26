@@ -1,4 +1,4 @@
-import { readFileContent, processFileContent, synthesizeAnalysis } from '../lib/helpers.js';
+import { readFileContent, processFileContent, synthesizeAnalysis } from '../../lib/helpers.js';
 
 export async function processFile(job) {
     const fileName = job.data.fileName;

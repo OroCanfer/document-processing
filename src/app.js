@@ -4,7 +4,7 @@ export function buildApp(opts = {}) {
     const app = Fastify(opts);
 
     // Register plugins
-    app.register(import('./plugins/bullMQ.js'));
+    app.register(import('./plugins/bullMQ/index.js'));
 
     // Register routes
     app.register(import('./routes/health.js'));
