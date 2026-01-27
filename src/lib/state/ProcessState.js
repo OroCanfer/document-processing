@@ -5,8 +5,10 @@ import {
     COMPLETED_STATUS,
     FAILED_STATUS,
     STOPPED_STATUS,
-    FALLBACK_MS_PER_BYTE } from './constants.js';
+    FALLBACK_MS_PER_BYTE,
+    ALLOWED_TRANSITIONS } from './constants.js';
 import { getScriptContent, processToResponse, getTotalBytes } from '../helpers.js';
+import { DomainError, NotFoundError } from '../errors.js';
 
 class ProcessState {
     constructor(redis) {
@@ -90,72 +92,128 @@ class ProcessState {
         return processToResponse(processId, process, filesProcessed, mostFrequentWords);
     }
 
+    async updateStatus(processId, nextStatus) {
+        const key = `process:${processId}`;
+
+        const currentStatus = await this.redis.hget(key, 'status');
+
+        if (!currentStatus) {
+            throw new NotFoundError(`Process ${processId} not found`);
+        }
+
+        this.assertTransitionAllowed(currentStatus, nextStatus);
+
+        await this.redis.hset(key, 'status', nextStatus);
+    }
+
     async start(processId) {
         await this.redis.del(`process:${processId}:paused`);
         const fileNames = await this.redis.smembers(`process:${processId}:files`);
         const bytesCount = await getTotalBytes(fileNames);
         const msPerByte = await this.getMsPerByte();
 
-        await this.redis.setProcessRunningOnce(`process:${processId}`,
-            bytesCount,
-            msPerByte
-        );
+        try {
+            await this.redis.setProcessRunningOnce(`process:${processId}`,
+                bytesCount,
+                msPerByte
+            );
+        } catch (error) {
+            throw new DomainError(`Error starting process ${processId}: ${error.message}`);
+        }
+    }
+
+    async isRunning(processId) {
+        const status = await this.redis.hget(`process:${processId}`, 'status');
+        return status === RUNNING_STATUS;
     }
 
     async isPaused(processId) {
         return await this.redis.exists(`process:${processId}:paused`);
     }
 
-    async pause(processId) {
-        const [result, status] = await this.redis.assertProcessMutable(`process:${processId}`, 'pause');
-
-        if (result === 'error') {
-            throw new Error(`Process ${processId} is not mutable to pause, status: ${status}`);
-        }
-
-        await this.redis.multi()
-            .set(`process:${processId}:paused`, '1')
-            .hset(`process:${processId}`, 'status', PAUSED_STATUS)
-            .exec();
-    }
-
     async isStopped(processId) {
         return await this.redis.exists(`process:${processId}:stopped`);
     }
 
-    async resume(processId) {
-        const [result, status] = await this.redis.assertProcessMutable(`process:${processId}`, 'resume');
-
-        if (result === 'error') {
-            throw new Error(`Process ${processId} is not mutable to resume, status: ${status}`);
+    async pause(processId) {
+        
+        if (!await this.isRunning(processId)) {
+            return;
         }
 
-        await this.redis.multi()
-            .del(`process:${processId}:paused`)
-            .hset(`process:${processId}`, 'status', RUNNING_STATUS)
-            .exec();
+        let result;
+        let status;
+        try {
+            [result, status] = await this.redis.assertProcessMutable(`process:${processId}`, 'pause');
+        } catch (error) {
+            throw new DomainError(`Error pausing process ${processId}: ${error.message}`);
+        }
+
+        if (result === 'error') {
+            throw new DomainError(`Process ${processId} is not mutable to pause, status: ${status}`);
+        }
+
+        await this.redis.set(`process:${processId}:paused`, '1');
+
+        await this.updateStatus(processId, PAUSED_STATUS);
+    }
+
+    async resume(processId) {
+
+        if (!await this.isRunning(processId)) {
+            return;
+        }
+        
+        let result;
+        let status;
+        try {
+            [result, status] = await this.redis.assertProcessMutable(`process:${processId}`, 'resume');
+        } catch (error) {
+            throw new DomainError(`Error resuming process ${processId}: ${error.message}`);
+        }
+
+        if (result === 'error') {
+            throw new DomainError(`Process ${processId} is not mutable to resume, status: ${status}`);
+        }
+
+        await this.redis.del(`process:${processId}:paused`);
+
+        await this.updateStatus(processId, RUNNING_STATUS);
     }
 
     async stop(processId) {
-        const [result, status] = await this.redis.assertProcessMutable(`process:${processId}`, 'stop');
+
+        if (!await this.isRunning(processId)) {
+            return;
+        }
+
+        let result;
+        let status;
+        try {
+            [result, status] = await this.redis.assertProcessMutable(`process:${processId}`, 'stop');
+        } catch (error) {
+            throw new DomainError(`Error stopping process ${processId}: ${error.message}`);
+        }
 
         if (result === 'error') {
-            throw new Error(`Process ${processId} is not mutable to stop, status: ${status}`);
+            throw new DomainError(`Process ${processId} is not mutable to stop, status: ${status}`);
         }
 
         await this.redis.multi()
             .del(`process:${processId}:paused`)
             .set(`process:${processId}:stopped`, '1')
-            .hset(`process:${processId}`, 'status', STOPPED_STATUS)
             .exec();
+
+        await this.updateStatus(processId, STOPPED_STATUS);
     }
 
     async complete(processId) {
         await this.redis.multi()
             .del(`process:${processId}:paused`)
-            .hset(`process:${processId}`, 'status', COMPLETED_STATUS)
             .hset(`process:${processId}`, 'endTime', new Date().toISOString())
             .exec();
+
+        await this.updateStatus(processId, COMPLETED_STATUS);
     }
 
     async fail(processId) {
@@ -166,9 +224,10 @@ class ProcessState {
 
         await this.redis.multi()
             .del(`process:${processId}:paused`)
-            .hset(`process:${processId}`, 'status', FAILED_STATUS)
             .hset(`process:${processId}`, 'endTime', new Date().toISOString())
             .exec();
+
+        await this.updateStatus(processId, FAILED_STATUS);
     }
 
     async recordStats(bytesCount, durationMs) {
@@ -195,6 +254,12 @@ class ProcessState {
         const msPerByte = await this.getMsPerByte();
 
         return Math.round(msPerByte * bytesCount); // Round to the nearest integer to avoid precision issues
+    }
+
+    assertTransitionAllowed(from, to) {
+        if (!ALLOWED_TRANSITIONS[from]?.includes(to)) {
+            throw new DomainError(`Transition from ${from} to ${to} is not allowed`);
+        }
     }
 }
 

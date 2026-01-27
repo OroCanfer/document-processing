@@ -6,3 +6,12 @@ export const FAILED_STATUS = 'FAILED';
 export const STOPPED_STATUS = 'STOPPED';
 
 export const FALLBACK_MS_PER_BYTE = 0.000_4; // 0.4ms per byte, used to estimate the completion time when no stats are available
+
+export const ALLOWED_TRANSITIONS = {
+    [PENDING_STATUS]: [RUNNING_STATUS, STOPPED_STATUS],
+    [RUNNING_STATUS]: [PAUSED_STATUS, COMPLETED_STATUS, FAILED_STATUS, STOPPED_STATUS],
+    [PAUSED_STATUS]: [RUNNING_STATUS, COMPLETED_STATUS, FAILED_STATUS, STOPPED_STATUS],
+    [COMPLETED_STATUS]: [],
+    [FAILED_STATUS]: [],
+    [STOPPED_STATUS]: []
+}

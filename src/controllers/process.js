@@ -5,21 +5,76 @@ import { addProcessFlow,
     getProcessStatus,
     getAllProcessesState,
     getProcessState } from '../services/process.js';
+import { DomainError, NotFoundError } from '../lib/errors.js';
 
 export async function startProcessController (request, reply) {
     return await addProcessFlow.call(this);
 }
 
 export async function pauseProcessController (request, reply) {
-    return await pauseProcess.call(this, request.params.processId);
+    const processId = request.params.processId;
+
+    try {
+        await pauseProcess.call(this, processId);
+    } catch (error) {
+        if (error instanceof NotFoundError) {
+            reply.code(404).send({ error: error.message });
+            return;
+        }
+
+        if (error instanceof DomainError) {
+            reply.code(409).send({ error: error.message });
+            return;
+        }
+
+        throw error;
+    }
+
+    return { message: `Process ${processId} paused by API pause request` };
 }
 
 export async function resumeProcessController (request, reply) {
-    return await resumeProcess.call(this, request.params.processId);
+    const processId = request.params.processId;
+
+    try {
+        await resumeProcess.call(this, processId);
+    } catch (error) {
+        if (error instanceof NotFoundError) {
+            reply.code(404).send({ error: error.message });
+            return;
+        }
+
+        if (error instanceof DomainError) {
+            reply.code(409).send({ error: error.message });
+            return;
+        }
+
+        throw error;
+    }
+
+    return { message: `Process ${processId} resumed by API resume request` };
 }
 
 export async function stopProcessController (request, reply) {
-    return await stopProcess.call(this, request.params.processId);
+    const processId = request.params.processId;
+
+    try {
+        await stopProcess.call(this, processId);
+    } catch (error) {
+        if (error instanceof NotFoundError) {
+            reply.code(404).send({ error: error.message });
+            return;
+        }
+
+        if (error instanceof DomainError) {
+            reply.code(409).send({ error: error.message });
+            return;
+        }
+
+        throw error;
+    }
+
+    return { message: `Process ${processId} stopped by API stop request` };
 }
 
 export async function getProcessStatusController (request, reply) {

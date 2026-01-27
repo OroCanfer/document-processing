@@ -36,7 +36,14 @@ export default fastifyPlugin(async (fastify, options) => {
 
         // Get the result of the process flow
         fastify.log.info(`Finishing analysis process ${job.data.processId}`);
-        return await action.finishAnalysis(job);
+        let result;
+        try {
+            result = await action.finishAnalysis(job);
+        } catch (error) {
+            fastify.log.error(`Error finishing analysis process ${job.data.processId}: ${error.message}`);
+            throw error;
+        }
+        return result;
     }, {
         connection
     });
@@ -66,7 +73,13 @@ export default fastifyPlugin(async (fastify, options) => {
         // Start timer for the file processing, not using Date.now() to avoid precision issues
         const start = process.hrtime.bigint();
 
-        const result = await action.processFile(job);
+        let result;
+        try {
+            result = await action.processFile(job);
+        } catch (error) {
+            fastify.log.error(`Error processing file ${job.data.fileName}: ${error.message}`);
+            throw error;
+        }
 
         // Calculate the duration of the file processing, made here to consider counter updates
         const end = process.hrtime.bigint();

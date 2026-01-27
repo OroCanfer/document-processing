@@ -11,17 +11,14 @@ export async function addProcessFlow () {
 
 export async function pauseProcess (processId) {
     await this.processState.pause(processId);
-    return { message: `Process ${processId} paused by API pause request` };
 }
 
 export async function resumeProcess (processId) {
     await this.processState.resume(processId);
-    return { message: `Process ${processId} resumed by API resume request` };
 }
 
 export async function stopProcess (processId) {
     await this.processState.stop(processId);
-    return { message: `Process ${processId} stopped by API stop request` };
 }
 
 export async function getProcessStatus (processId) {
