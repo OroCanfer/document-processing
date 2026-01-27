@@ -1,4 +1,4 @@
-import { readFileContent, processFileContent } from '../../lib/helpers.js';
+import { readFileContent, processFileContent, getBytesCount } from '../../lib/helpers.js';
 
 class Action {
     constructor(redis, processState) {
@@ -17,10 +17,13 @@ class Action {
         const processResult = processFileContent(fileContent);
         processResult.name = fileName;
 
+        // Get the bytes count of the file
+        const bytesCount = getBytesCount(fileContent);
+
         // Save file processed
         await this.processState.saveProcessedFile(job.data.processId, processResult);
 
-        return processResult;
+        return { ...processResult, bytesCount };
     }
 
     async finishAnalysis(job) {

@@ -4,8 +4,9 @@ import {
     PAUSED_STATUS,
     COMPLETED_STATUS,
     FAILED_STATUS,
-    STOPPED_STATUS } from './constants.js';
-import { getScriptContent, processToResponse } from '../helpers.js';
+    STOPPED_STATUS,
+    FALLBACK_MS_PER_BYTE } from './constants.js';
+import { getScriptContent, processToResponse, getTotalBytes } from '../helpers.js';
 
 class ProcessState {
     constructor(redis) {
@@ -20,7 +21,7 @@ class ProcessState {
         });
     }
 
-    async init(processId, totalFiles) {
+    async init(processId, fileNames) {
         await this.redis.multi()
             // Add process to index
             .sadd('processes:index', processId)
@@ -28,14 +29,16 @@ class ProcessState {
             // Set initial process state
             .hset(`process:${processId}`, {
                 status: PENDING_STATUS,
-                totalFiles: totalFiles,
+                totalFiles: fileNames.length,
                 processedFiles: 0,
                 startTime: '',
                 estimatedCompletionTime: '',
                 endTime: '',
                 totalWords: 0,
                 totalLines: 0
-        }).exec();
+            })
+            .sadd(`process:${processId}:files`, ...fileNames)
+            .exec();
     }
 
     async saveProcessedFile(processId, file) {
@@ -89,7 +92,14 @@ class ProcessState {
 
     async start(processId) {
         await this.redis.del(`process:${processId}:paused`);
-        await this.redis.setProcessRunningOnce(`process:${processId}`, new Date().toISOString());
+        const fileNames = await this.redis.smembers(`process:${processId}:files`);
+        const bytesCount = await getTotalBytes(fileNames);
+        const msPerByte = await this.getMsPerByte();
+
+        await this.redis.setProcessRunningOnce(`process:${processId}`,
+            bytesCount,
+            msPerByte
+        );
     }
 
     async isPaused(processId) {
@@ -149,6 +159,32 @@ class ProcessState {
             .hset(`process:${processId}`, 'status', FAILED_STATUS)
             .hset(`process:${processId}`, 'endTime', new Date().toISOString())
             .exec();
+    }
+
+    async recordStats(bytesCount, durationMs) {
+        await this.redis.multi()
+            .incrby('stats:totalBytes', bytesCount)
+            .incrbyfloat('stats:totalDurationMs', durationMs)
+            .exec();
+    }
+    
+    async getMsPerByte() {
+        const [totalBytes, totalDurationMs] = await Promise.all([
+            this.redis.get('stats:totalBytes'),
+            this.redis.get('stats:totalDurationMs')
+        ]);
+
+        if (!totalBytes || !totalDurationMs || Number(totalBytes) === 0) {
+            return FALLBACK_MS_PER_BYTE;
+        }
+
+        return Number(totalDurationMs) / Number(totalBytes);
+    }
+
+    async estimateCompletionTimeMs(bytesCount) {
+        const msPerByte = await this.getMsPerByte();
+
+        return Math.round(msPerByte * bytesCount); // Round to the nearest integer to avoid precision issues
     }
 }
 

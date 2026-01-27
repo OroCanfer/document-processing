@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { stat } from 'node:fs/promises';
 import { TextSummarizer } from 'fast-ai-text-summary';
 
 const summarizer = new TextSummarizer();
@@ -60,8 +61,8 @@ export function processToResponse(processId, process, filesProcessed, mostFreque
             processed_files: process.processedFiles,
             percentage: Math.round((process.processedFiles / process.totalFiles) * 100)
         },
-        started_at: process.startTime ? new Date(process.startTime).toISOString() : '',
-        estimated_completion: process.estimatedCompletionTime ? new Date(process.estimatedCompletionTime).toISOString() : '',
+        started_at: process.startTime ? new Date(Number(process.startTime)).toISOString() : '',
+        estimated_completion: process.estimatedCompletionTime ? new Date(Number(process.estimatedCompletionTime)).toISOString() : '',
         results: {
             total_words: process.totalWords,
             total_lines: process.totalLines,
@@ -69,4 +70,19 @@ export function processToResponse(processId, process, filesProcessed, mostFreque
             files_processed: filesProcessed
         }
     };
+}
+
+export async function getTotalBytes(fileNames) {
+    let total = 0;
+
+    for (const fileName of fileNames) {
+        const { size } = await stat(path.join(process.cwd(), 'files', fileName));
+        total += size;
+    }
+
+    return total;
+}
+
+export function getBytesCount(fileContent) {
+    return Buffer.byteLength(fileContent, 'utf8');
 }

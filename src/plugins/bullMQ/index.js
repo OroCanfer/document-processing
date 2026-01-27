@@ -55,7 +55,20 @@ export default fastifyPlugin(async (fastify, options) => {
         }
 
         fastify.log.info(`Processing file ${job.data.fileName}`);
-        return await action.processFile(job);
+        // Start timer for the file processing, not using Date.now() to avoid precision issues
+        const start = process.hrtime.bigint();
+
+        const result = await action.processFile(job);
+
+        // Calculate the duration of the file processing, made here to consider counter updates
+        const end = process.hrtime.bigint();
+
+        const durationMs = Number(end - start) / 1_000_000; // Convert nanoseconds to milliseconds
+
+        // Update stats for the time estimation
+        await processState.recordStats(result.bytesCount, durationMs);
+
+        return result;
     }, {
         connection
     });
@@ -95,7 +108,7 @@ export default fastifyPlugin(async (fastify, options) => {
         });
 
         // Initialize the process state
-        await action.processState.init(processId, fileNames.length);
+        await action.processState.init(processId, fileNames);
 
         return flow;
     }
