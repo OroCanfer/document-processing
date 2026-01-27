@@ -119,6 +119,10 @@ class ProcessState {
             .exec();
     }
 
+    async isStopped(processId) {
+        return await this.redis.exists(`process:${processId}:stopped`);
+    }
+
     async resume(processId) {
         const [result, status] = await this.redis.assertProcessMutable(`process:${processId}`, 'resume');
 
@@ -141,6 +145,7 @@ class ProcessState {
 
         await this.redis.multi()
             .del(`process:${processId}:paused`)
+            .set(`process:${processId}:stopped`, '1')
             .hset(`process:${processId}`, 'status', STOPPED_STATUS)
             .exec();
     }
@@ -154,6 +159,11 @@ class ProcessState {
     }
 
     async fail(processId) {
+
+        if (await this.isStopped(processId)) {
+            return;
+        }
+
         await this.redis.multi()
             .del(`process:${processId}:paused`)
             .hset(`process:${processId}`, 'status', FAILED_STATUS)

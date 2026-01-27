@@ -20,7 +20,7 @@ export async function resumeProcess (processId) {
 }
 
 export async function stopProcess (processId) {
-    await this.bullMQ.stopProcessFlow(processId);
+    await this.processState.stop(processId);
     return { message: `Process ${processId} stopped by API stop request` };
 }
 

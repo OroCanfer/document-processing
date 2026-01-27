@@ -1,6 +1,6 @@
 import fastifyPlugin from 'fastify-plugin';
 import IORedis from 'ioredis';
-import { Queue, FlowProducer, Worker } from 'bullmq';
+import { Queue, FlowProducer, Worker, UnrecoverableError } from 'bullmq';
 import { onProcessCompleted, onProcessFailed, onProcessError,
     onFileCompleted, onFileFailed, onFileError } from './events.js';
 import Action from './Action.js';
@@ -48,6 +48,14 @@ export default fastifyPlugin(async (fastify, options) => {
 
     // Create a worker for the files queue
     const filesWorker = new Worker('files', async job => {
+        
+        // Check if the process is stopped
+        if (await processState.isStopped(job.data.processId)) {
+            const message = `Process ${job.data.processId} is stopped permanently`;
+            fastify.log.info(message);
+            throw new UnrecoverableError(message);
+        }
+
         // Check if the process is paused
         if (await processState.isPaused(job.data.processId)) {
             fastify.log.info(`Process ${job.data.processId} is paused, skipping file processing`);
