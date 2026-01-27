@@ -4,6 +4,12 @@
 # Environment variables
 .env
 
+# Dependencies
+node_modules/
+
+# Test coverage
+coverage/
+
 # Yarn
 .yarn/cache
 .yarn/unplugged
