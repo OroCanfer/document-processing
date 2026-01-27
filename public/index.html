@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Process monitor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0f1419;
+            --surface: #1a2332;
+            --border: #2d3a4d;
+            --text: #e6edf3;
+            --muted: #7d8590;
+            --accent: #58a6ff;
+            --success: #3fb950;
+            --warn: #d29922;
+            --danger: #f85149;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: 'Outfit', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            line-height: 1.5;
+        }
+        .container { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+        h1 {
+            font-weight: 600;
+            font-size: 1.5rem;
+            margin: 0 0 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .ws-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.75rem;
+            font-weight: 400;
+            color: var(--muted);
+        }
+        .ws-status::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+        .ws-status.connected { color: var(--success); }
+        .ws-status.connected::before { background: var(--success); }
+        .ws-status.disconnected { color: var(--danger); }
+        .ws-status.disconnected::before { background: var(--danger); }
+        .toolbar {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+        button {
+            font-family: inherit;
+            font-size: 0.9rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }
+        button:hover {
+            background: var(--border);
+            border-color: var(--accent);
+        }
+        button.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: var(--bg);
+        }
+        button.primary:hover { filter: brightness(1.1); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .message { font-size: 0.9rem; color: var(--muted); margin-bottom: 1rem; }
+        .message.error { color: var(--danger); }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+        th, td { padding: 0.6rem 0.75rem; text-align: left; border-bottom: 1px solid var(--border); }
+        th {
+            font-weight: 600;
+            color: var(--muted);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        td { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; }
+        tr:hover { background: rgba(255,255,255,0.02); }
+        .id { color: var(--accent); max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+        .badge {
+            display: inline-block;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .badge.PENDING { background: rgba(125,133,144,0.3); color: var(--muted); }
+        .badge.RUNNING { background: rgba(63,185,80,0.2); color: var(--success); }
+        .badge.PAUSED { background: rgba(210,153,34,0.2); color: var(--warn); }
+        .badge.COMPLETED { background: rgba(63,185,80,0.2); color: var(--success); }
+        .badge.FAILED, .badge.STOPPED { background: rgba(248,81,73,0.2); color: var(--danger); }
+        .progress {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .progress-bar {
+            width: 80px;
+            height: 6px;
+            background: var(--border);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: var(--accent);
+            border-radius: 3px;
+            transition: width 0.2s;
+        }
+        .actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+        .actions button { padding: 0.3rem 0.6rem; font-size: 0.8rem; }
+        .empty { color: var(--muted); padding: 2rem; text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>
+            Process monitor
+            <span class="ws-status disconnected" id="wsStatus">Disconnected</span>
+        </h1>
+        <div class="toolbar">
+            <button type="button" class="primary" id="btnStart">Start new process</button>
+            <button type="button" id="btnRefresh">Refresh list</button>
+        </div>
+        <div class="message" id="message"></div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Process ID</th>
+                    <th>Status</th>
+                    <th>Progress</th>
+                    <th>Started</th>
+                    <th>Est. completion</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+        </table>
+        <div class="empty" id="empty" style="display:none">No processes yet. Start one above.</div>
+    </div>
+    <script>
+        const tbody = document.getElementById('tbody');
+        const empty = document.getElementById('empty');
+        const messageEl = document.getElementById('message');
+        const wsStatus = document.getElementById('wsStatus');
+        const btnStart = document.getElementById('btnStart');
+        const btnRefresh = document.getElementById('btnRefresh');
+
+        let processes = [];
+        let ws = null;
+        let reconnectTimer = null;
+
+        function setMessage(text, isError = false) {
+            messageEl.textContent = text;
+            messageEl.className = 'message' + (isError ? ' error' : '');
+            if (text) setTimeout(() => { messageEl.textContent = ''; messageEl.className = 'message'; }, 4000);
+        }
+
+        function wsConnect() {
+            const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(proto + '//' + location.host + '/ws');
+            ws.onopen = () => {
+                wsStatus.textContent = 'Connected';
+                wsStatus.className = 'ws-status connected';
+            };
+            ws.onclose = () => {
+                wsStatus.textContent = 'Disconnected';
+                wsStatus.className = 'ws-status disconnected';
+                if (!reconnectTimer) reconnectTimer = setTimeout(() => { reconnectTimer = null; wsConnect(); }, 3000);
+            };
+            ws.onerror = () => {};
+            ws.onmessage = (e) => {
+                const msg = JSON.parse(e.data);
+                if (msg.type === 'process:list') {
+                    processes = msg.processes || [];
+                    render();
+                } else if (msg.type === 'process:created') {
+                    const idx = processes.findIndex(p => p.process_id === msg.process.process_id);
+                    if (idx === -1) processes.unshift(msg.process);
+                    else processes[idx] = msg.process;
+                    render();
+                } else if (msg.type === 'process:updated') {
+                    const idx = processes.findIndex(p => p.process_id === msg.process.process_id);
+                    if (idx === -1) processes.unshift(msg.process);
+                    else processes[idx] = msg.process;
+                    render();
+                }
+            };
+        }
+
+        function render() {
+            const items = processes.slice().sort((a, b) => {
+                const da = a.started_at || '';
+                const db = b.started_at || '';
+                return db.localeCompare(da);
+            });
+            if (items.length === 0) {
+                tbody.innerHTML = '';
+                empty.style.display = 'block';
+                return;
+            }
+            empty.style.display = 'none';
+            tbody.innerHTML = items.map(p => {
+                const prog = p.progress || {};
+                const pct = Math.min(100, Number(prog.percentage) || 0);
+                const total = Number(prog.total_files) || 0;
+                const done = Number(prog.processed_files) || 0;
+                const canPause = p.status === 'RUNNING';
+                const canResume = p.status === 'PAUSED';
+                const canStop = p.status === 'RUNNING' || p.status === 'PAUSED';
+                const started = p.started_at ? new Date(p.started_at).toLocaleString() : '—';
+                const est = p.estimated_completion ? new Date(p.estimated_completion).toLocaleString() : '—';
+                return `<tr>
+                    <td class="id" title="${p.process_id}">${p.process_id}</td>
+                    <td><span class="badge ${p.status}">${p.status}</span></td>
+                    <td>
+                        <div class="progress">
+                            <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+                            <span>${done}/${total}</span>
+                        </div>
+                    </td>
+                    <td>${started}</td>
+                    <td>${est}</td>
+                    <td>
+                        <div class="actions">
+                            ${canPause ? `<button type="button" data-action="pause" data-id="${p.process_id}">Pause</button>` : ''}
+                            ${canResume ? `<button type="button" data-action="resume" data-id="${p.process_id}">Resume</button>` : ''}
+                            ${canStop ? `<button type="button" data-action="stop" data-id="${p.process_id}">Stop</button>` : ''}
+                        </div>
+                    </td>
+                </tr>`;
+            }).join('');
+
+            tbody.querySelectorAll('[data-action]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const action = btn.dataset.action;
+                    const id = btn.dataset.id;
+                    api(action, id);
+                });
+            });
+        }
+
+        async function fetchList() {
+            try {
+                const r = await fetch('/process/list');
+                if (!r.ok) throw new Error(r.statusText);
+                processes = await r.json();
+                render();
+            } catch (e) {
+                setMessage('Failed to load processes: ' + e.message, true);
+            }
+        }
+
+        async function api(action, processId) {
+            const map = { pause: 'pause', resume: 'resume', stop: 'stop' };
+            const path = map[action];
+            if (!path) return;
+            btnStart.disabled = true;
+            try {
+                const r = await fetch(`/process/${path}/${processId}`, { method: 'POST' });
+                const data = await r.json().catch(() => ({}));
+                if (!r.ok) {
+                    setMessage(data.error || r.statusText, true);
+                    return;
+                }
+                setMessage(data.message || `${action} done`);
+                await fetchList();
+            } catch (e) {
+                setMessage(e.message, true);
+            } finally {
+                btnStart.disabled = false;
+            }
+        }
+
+        async function startProcess() {
+            btnStart.disabled = true;
+            try {
+                const r = await fetch('/process/start', { method: 'POST' });
+                const data = await r.json().catch(() => ({}));
+                if (!r.ok) {
+                    setMessage(data.error || r.statusText, true);
+                    return;
+                }
+                setMessage('Process started: ' + (data.processId || '').slice(0, 8) + '…');
+                await fetchList();
+            } catch (e) {
+                setMessage(e.message, true);
+            } finally {
+                btnStart.disabled = false;
+            }
+        }
+
+        btnStart.addEventListener('click', startProcess);
+        btnRefresh.addEventListener('click', fetchList);
+
+        fetchList();
+        wsConnect();
+    </script>
+</body>
+</html>

@@ -8,7 +8,10 @@ import { addProcessFlow,
 import { DomainError, NotFoundError } from '../lib/errors.js';
 
 export async function startProcessController (request, reply) {
-    return await addProcessFlow.call(this);
+    const result = await addProcessFlow.call(this);
+    const process = await getProcessState.call(this, result.processId);
+    this.broadcast({ type: 'process:created', process });
+    return result;
 }
 
 export async function pauseProcessController (request, reply) {
@@ -30,6 +33,8 @@ export async function pauseProcessController (request, reply) {
         throw error;
     }
 
+    const process = await getProcessState.call(this, processId);
+    this.broadcast({ type: 'process:updated', process });
     return { message: `Process ${processId} paused by API pause request` };
 }
 
@@ -52,6 +57,8 @@ export async function resumeProcessController (request, reply) {
         throw error;
     }
 
+    const process = await getProcessState.call(this, processId);
+    this.broadcast({ type: 'process:updated', process });
     return { message: `Process ${processId} resumed by API resume request` };
 }
 
@@ -74,6 +81,8 @@ export async function stopProcessController (request, reply) {
         throw error;
     }
 
+    const process = await getProcessState.call(this, processId);
+    this.broadcast({ type: 'process:updated', process });
     return { message: `Process ${processId} stopped by API stop request` };
 }
 
