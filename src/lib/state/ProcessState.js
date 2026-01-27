@@ -136,11 +136,6 @@ class ProcessState {
     }
 
     async pause(processId) {
-        
-        if (!await this.isRunning(processId)) {
-            return;
-        }
-
         let result;
         let status;
         try {
@@ -159,11 +154,6 @@ class ProcessState {
     }
 
     async resume(processId) {
-
-        if (!await this.isRunning(processId)) {
-            return;
-        }
-        
         let result;
         let status;
         try {
@@ -182,11 +172,6 @@ class ProcessState {
     }
 
     async stop(processId) {
-
-        if (!await this.isRunning(processId)) {
-            return;
-        }
-
         let result;
         let status;
         try {

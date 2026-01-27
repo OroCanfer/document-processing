@@ -1,6 +1,6 @@
 import fastifyPlugin from 'fastify-plugin';
 import IORedis from 'ioredis';
-import { Queue, FlowProducer, Worker, UnrecoverableError } from 'bullmq';
+import { Queue, FlowProducer, Worker, UnrecoverableError, DelayedError } from 'bullmq';
 import { onProcessCompleted, onProcessFailed, onProcessError,
     onFileCompleted, onFileFailed, onFileError } from './events.js';
 import Action from './Action.js';
@@ -30,8 +30,9 @@ export default fastifyPlugin(async (fastify, options) => {
     const processesWorker = new Worker('processes', async job => {
         // Check if the process is paused
         if (await processState.isPaused(job.data.processId)) {
-            fastify.log.info(`Process ${job.data.processId} is paused, skipping analysis`);
-            return;
+            const message = `Process ${job.data.processId} is paused, delaying analysis`;
+            fastify.log.info(message);
+            throw new DelayedError(message);
         }
 
         // Get the result of the process flow
@@ -58,18 +59,19 @@ export default fastifyPlugin(async (fastify, options) => {
         
         // Check if the process is stopped
         if (await processState.isStopped(job.data.processId)) {
-            const message = `Process ${job.data.processId} is stopped permanently`;
+            const message = `Process ${job.data.processId} is stopped permanently, file ${job.data.fileName} will not be processed`;
             fastify.log.info(message);
             throw new UnrecoverableError(message);
         }
 
         // Check if the process is paused
         if (await processState.isPaused(job.data.processId)) {
-            fastify.log.info(`Process ${job.data.processId} is paused, skipping file processing`);
-            return;
+            const message = `Process ${job.data.processId} is paused, delaying file ${job.data.fileName} processing`;
+            fastify.log.info(message);
+            throw new DelayedError(message);
         }
 
-        fastify.log.info(`Processing file ${job.data.fileName}`);
+        fastify.log.info(`Processing file ${job.data.fileName} for process ${job.data.processId}`);
         // Start timer for the file processing, not using Date.now() to avoid precision issues
         const start = process.hrtime.bigint();
 
