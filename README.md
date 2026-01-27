@@ -56,7 +56,7 @@ Document analysis service: process text files in `files/`, collect word/line cou
 
 4. Ensure text files exist in `files/` (e.g. `text_1.txt` … `text_10.txt`). The service reads that directory for analysis.
 
-- **API**: `http://localhost:3000`
+- **API**: `http://localhost:3000` — see **[API_DOCS.md](./API_DOCS.md)** for full endpoint specification.
   - `GET /health` — health check
   - `POST /process/start` — start analysis
   - `GET /process/list` — list all processes
