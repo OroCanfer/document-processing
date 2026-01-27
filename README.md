@@ -110,7 +110,13 @@ docker compose up --build
   yarn test:app
   ```
 
-Tests use `buildApp({ logger: false })` and `fastify.inject()`. Redis is required for integration-style tests that hit process/queue code; the existing `app.test.js` only checks `GET /health` and does not use Redis.
+- **Process route handlers** (requires Redis):
+
+  ```bash
+  yarn test:process
+  ```
+
+Tests use `buildApp({ logger: false })` and `fastify.inject()`. Redis is required for `test:process` and any integration-style tests that hit process/queue code; `test:app` only checks `GET /health` and does not use Redis.
 
 ---
 
