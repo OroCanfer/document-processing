@@ -3,7 +3,7 @@ import path from 'node:path';
 import { stat } from 'node:fs/promises';
 import { TextSummarizer } from 'fast-ai-text-summary';
 
-const summarizer = new TextSummarizer();
+const defaultSummarizer = new TextSummarizer();
 
 export function readFileNames() {
     return fs.readdirSync(path.join(process.cwd(), 'files'));
@@ -13,7 +13,12 @@ export function readFileContent(fileName) {
     return fs.readFileSync(path.join(process.cwd(), 'files', fileName), 'utf8');
 }
 
-export function processFileContent(fileContent) {
+/**
+ * Process file content: word/line/char counts, top 10 frequent words, AI summary.
+ * @param {string} fileContent - Raw file text
+ * @param {{ summarizer?: { summarize: (content: string, n: number) => string } }} [opts] - Optional. Inject summarizer for tests.
+ */
+export function processFileContent(fileContent, opts = {}) {
 
     // Count words in the file content
     const words = fileContent
@@ -31,12 +36,13 @@ export function processFileContent(fileContent) {
     // Count characters in the file content
     const characters = fileContent.length;
 
-    // Get the 10most frequent words
+    // Get the 10 most frequent words
     const mostFrequentWords = Object.entries(words.reduce((acc, word) => {
         acc[word] = (acc[word] || 0) + 1;
         return acc;
     }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([word, count]) => word);
 
+    const summarizer = opts.summarizer ?? defaultSummarizer;
     const summary = summarizer.summarize(fileContent, 3);
 
     return {
