@@ -15,7 +15,7 @@
     "start": "node src/server.js",
     "test": "node --test --test-reporter=tap --env-file .env",
     "test:app": "yarn test tests/unit/app.test.js",
-    "test:helpers": "yarn test tests/unit/helpers.test.js"
+    "test:helpers": "yarn test tests/unit/src/lib/helpers.test.js"
   },
   "devDependencies": {
     "pino-pretty": "^13.1.3"

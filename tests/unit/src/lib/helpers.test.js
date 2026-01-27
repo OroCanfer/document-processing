@@ -7,7 +7,7 @@ import {
     getBytesCount,
     readFileContent,
     readFileNames
-} from '../../src/lib/helpers.js';
+} from '../../../../src/lib/helpers.js';
 
 const mockSummarizer = {
     summarize(content, n) {
