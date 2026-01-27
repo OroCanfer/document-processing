@@ -110,13 +110,19 @@ docker compose up --build
   yarn test:app
   ```
 
+- **File-processing helpers** (no Redis):
+
+  ```bash
+  yarn test:helpers
+  ```
+
 - **Process route handlers** (requires Redis):
 
   ```bash
   yarn test:process
   ```
 
-Tests use `buildApp({ logger: false })` and `fastify.inject()`. Redis is required for `test:process` and any integration-style tests that hit process/queue code; `test:app` only checks `GET /health` and does not use Redis.
+Tests use `buildApp({ logger: false })` and `fastify.inject()`. Redis is required for `test:process` and any integration-style tests that hit process/queue code. `test:app` only checks `GET /health`; `test:helpers` exercises helpers (e.g. `processFileContent`, `processToResponse`, `getBytesCount`) and does not use Redis.
 
 ---
 
