@@ -11,9 +11,6 @@ class Action {
         // Update process status to running
         await this.processState.start(job.data.processId);
 
-        // Mimic a long running process
-        await new Promise(resolve => setTimeout(resolve, 10000));
-
         // Process file
         const fileName = job.data.fileName;
         const fileContent = readFileContent(fileName);
