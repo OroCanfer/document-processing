@@ -46,7 +46,8 @@ export default fastifyPlugin(async (fastify, options) => {
         }
         return result;
     }, {
-        connection
+        connection,
+        concurrency: 5
     });
 
     // Handle events for the processes worker
@@ -93,7 +94,8 @@ export default fastifyPlugin(async (fastify, options) => {
 
         return result;
     }, {
-        connection
+        connection,
+        concurrency: 5
     });
 
     // Handle events for the files worker
